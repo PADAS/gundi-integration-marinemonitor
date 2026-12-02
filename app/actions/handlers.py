@@ -11,16 +11,20 @@ from erclient.er_errors import ERClientNotFound, ERClientPermissionDenied, ERCli
 from gundi_client_v2 import GundiClient
 
 from app.actions.configurations import (
+    AuthenticateConfiguration,
     PullVesselTrackingConfiguration,
     ViewCachedVesselDataConfiguration,
     ResetCachedVesselDataConfiguration,
 )
 from app.actions.marine_monitor import MarineMonitorClient
+from app.actions.marine_monitor.errors import MarineMonitorAuthenticationError
 from app.services.action_scheduler import crontab_schedule
 from app import settings
 from app.services.activity_logger import activity_logger, ephemeral_run, log_action_activity
+from app.services.errors import IntegrationConfigurationError
 from app.services.retry_policies import REDIS_RETRY, is_transient_gundi_error
 from app.services.state import IntegrationStateManager
+from app.services.utils import find_config_for_action
 
 logger = logging.getLogger(__name__)
 
@@ -509,6 +513,29 @@ async def _release_pull_lock(state_manager: IntegrationStateManager, integration
             await state_manager.db_client.eval(_RELEASE_PULL_LOCK_SCRIPT, 1, _pull_lock_key(integration_id), token)
 
 
+def get_auth_config(integration) -> AuthenticateConfiguration:
+    """Read the Marine Monitor API URL and key from the integration's auth section."""
+    auth_config = find_config_for_action(integration.configurations or [], "auth")
+    if not auth_config or not auth_config.data:
+        raise IntegrationConfigurationError(
+            "The Marine Monitor API URL and key aren't set in the Authentication section"
+        )
+    return AuthenticateConfiguration.parse_obj(auth_config.data)
+
+
+async def action_auth(integration, action_config: AuthenticateConfiguration) -> dict[str, Any]:
+    """Check the Marine Monitor API URL and key by fetching the current tracks once."""
+    try:
+        async with MarineMonitorClient(
+            api_url=action_config.api_url,
+            api_key=action_config.api_key.get_secret_value(),
+        ) as client:
+            await client.get_track_markers()
+    except MarineMonitorAuthenticationError:
+        return {"valid_credentials": False}
+    return {"valid_credentials": True}
+
+
 @crontab_schedule("*/5 * * * *")  # Run every 5 minutes
 @activity_logger()
 async def action_pull_vessel_tracking(
@@ -541,7 +568,9 @@ async def action_pull_vessel_tracking(
             )
             return {"skipped": "another run is still in progress"}
     try:
-        return await _pull_vessel_tracking(integration_id, action_config, state_manager)
+        return await _pull_vessel_tracking(
+            integration_id, get_auth_config(integration), action_config, state_manager
+        )
     finally:
         if lock_token is not None:
             try:
@@ -554,6 +583,7 @@ async def action_pull_vessel_tracking(
 
 async def _pull_vessel_tracking(
     integration_id: str,
+    auth_config: AuthenticateConfiguration,
     action_config: PullVesselTrackingConfiguration,
     state_manager: IntegrationStateManager,
 ) -> dict[str, int]:
@@ -566,8 +596,8 @@ async def _pull_vessel_tracking(
     }
 
     async with MarineMonitorClient(
-        api_url=action_config.api_url,
-        api_key=action_config.api_key.get_secret_value(),
+        api_url=auth_config.api_url,
+        api_key=auth_config.api_key.get_secret_value(),
     ) as client:
         radar_stations = await client.get_track_markers()
         now = datetime.now(timezone.utc)

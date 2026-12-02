@@ -2,11 +2,16 @@
 from typing import Optional
 
 from pydantic import Field, SecretStr
-from app.actions.core import PullActionConfiguration, GenericActionConfiguration, ExecutableActionMixin
+from app.actions.core import (
+    AuthActionConfiguration,
+    ExecutableActionMixin,
+    GenericActionConfiguration,
+    PullActionConfiguration,
+)
 
 
-class PullVesselTrackingConfiguration(PullActionConfiguration):
-    """Configuration for pulling vessel tracking data from Marine Monitor."""
+class AuthenticateConfiguration(AuthActionConfiguration, ExecutableActionMixin):
+    """Marine Monitor API URL and key, shared by every action."""
 
     api_url: str = Field(
         ...,
@@ -23,6 +28,10 @@ class PullVesselTrackingConfiguration(PullActionConfiguration):
         title="Marine Monitor API Key",
         description="Marine Monitor API key for authentication",
     )
+
+
+class PullVesselTrackingConfiguration(PullActionConfiguration):
+    """Configuration for pulling vessel tracking data from Marine Monitor."""
 
     earthranger_subject_group_name: Optional[str] = Field(
         None,

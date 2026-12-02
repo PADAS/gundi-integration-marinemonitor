@@ -5,6 +5,7 @@ from datetime import datetime, timezone
 from typing import Any, Awaitable, Callable, Optional
 
 import backoff
+import pydantic
 import stamina
 from erclient import AsyncERClient
 from erclient.er_errors import ERClientNotFound, ERClientPermissionDenied, ERClientBadCredentials
@@ -24,6 +25,7 @@ from app.services.activity_logger import activity_logger, ephemeral_run, log_act
 from app.services.errors import IntegrationConfigurationError
 from app.services.retry_policies import REDIS_RETRY, is_transient_gundi_error
 from app.services.state import IntegrationStateManager
+from app.services.url_policy import validate_outbound_url
 from app.services.utils import find_config_for_action
 
 logger = logging.getLogger(__name__)
@@ -516,15 +518,33 @@ async def _release_pull_lock(state_manager: IntegrationStateManager, integration
 def get_auth_config(integration) -> AuthenticateConfiguration:
     """Read the Marine Monitor API URL and key from the integration's auth section."""
     auth_config = find_config_for_action(integration.configurations or [], "auth")
-    if not auth_config or not auth_config.data:
+    try:
+        return AuthenticateConfiguration.parse_obj((auth_config.data if auth_config else None) or {})
+    except pydantic.ValidationError:
         raise IntegrationConfigurationError(
             "The Marine Monitor API URL and key aren't set in the Authentication section"
+        ) from None
+
+
+async def _check_draft_api_url(api_url: str) -> None:
+    """On a draft (ephemeral) run, refuse an API URL that points at a private address.
+
+    The runner checks only the draft's base_url, and this connector calls api_url instead.
+    """
+    if not (ephemeral_run.get() and settings.EPHEMERAL_BASE_URL_BLOCK_PRIVATE_ADDRESSES):
+        return
+    try:
+        await validate_outbound_url(
+            api_url, allowlist=settings.EPHEMERAL_BASE_URL_ALLOWLIST, what="Marine Monitor API URL"
         )
-    return AuthenticateConfiguration.parse_obj(auth_config.data)
+    except ValueError as e:
+        # The policy's messages name only the host and resolved address, never the path or query.
+        raise IntegrationConfigurationError(str(e)) from None
 
 
 async def action_auth(integration, action_config: AuthenticateConfiguration) -> dict[str, Any]:
     """Check the Marine Monitor API URL and key by fetching the current tracks once."""
+    await _check_draft_api_url(action_config.api_url)
     try:
         async with MarineMonitorClient(
             api_url=action_config.api_url,
@@ -595,6 +615,7 @@ async def _pull_vessel_tracking(
         "radar_stations_failed": 0,
     }
 
+    await _check_draft_api_url(auth_config.api_url)
     async with MarineMonitorClient(
         api_url=auth_config.api_url,
         api_key=auth_config.api_key.get_secret_value(),

@@ -10,6 +10,13 @@ def mock_integration():
     """Fixture for mock integration object."""
     integration = MagicMock()
     integration.id = "test-integration-id-123"
+    auth_config = MagicMock()
+    auth_config.action.value = "auth"
+    auth_config.data = {
+        "api_url": "https://m2mobile.protectedseas.net/api/map/42/earthranger",
+        "api_key": "test-api-key",
+    }
+    integration.configurations = [auth_config]
     return integration
 
 
@@ -17,8 +24,6 @@ def mock_integration():
 def mock_pull_config():
     """Fixture for mock pull action configuration."""
     config = MagicMock()
-    config.api_url = "https://m2mobile.protectedseas.net/api/map/42/earthranger"
-    config.api_key.get_secret_value.return_value = "test-api-key"
     config.minimal_confidence = 0.1
     config.earthranger_subject_group_name = "Marine Monitor"
     config.earthranger_subject_subtype_id = None

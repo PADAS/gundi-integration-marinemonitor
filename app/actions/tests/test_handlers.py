@@ -482,8 +482,6 @@ class TestActionPullVesselTracking:
     ):
         """Test that stale vessel removal always runs."""
         mock_config = MagicMock()
-        mock_config.api_url = "https://test.example.com/api"
-        mock_config.api_key.get_secret_value.return_value = "test-key"
         mock_config.minimal_confidence = 0.1
         mock_config.earthranger_subject_group_name = None
         mock_config.earthranger_subject_subtype_id = None
@@ -543,8 +541,6 @@ class TestActionPullVesselTracking:
 
         mock_client = create_mock_client(response)
         mock_config = MagicMock()
-        mock_config.api_url = "https://test.example.com/api"
-        mock_config.api_key.get_secret_value.return_value = "test-key"
         mock_config.minimal_confidence = 0.1
         mock_config.earthranger_subject_group_name = None
         mock_config.earthranger_subject_subtype_id = None
@@ -576,8 +572,6 @@ class TestActionPullVesselTracking:
     ):
         """Test that subject_groups is included in the payload when group name is configured."""
         mock_config = MagicMock()
-        mock_config.api_url = "https://test.example.com/api"
-        mock_config.api_key.get_secret_value.return_value = "test-key"
         mock_config.minimal_confidence = 0.1
         mock_config.earthranger_subject_group_name = "Marine Monitor"
         mock_config.earthranger_subject_subtype_id = None
@@ -600,8 +594,6 @@ class TestActionPullVesselTracking:
     ):
         """Test that subject_groups is not included in the payload when no group name is configured."""
         mock_config = MagicMock()
-        mock_config.api_url = "https://test.example.com/api"
-        mock_config.api_key.get_secret_value.return_value = "test-key"
         mock_config.minimal_confidence = 0.1
         mock_config.earthranger_subject_group_name = None
         mock_config.earthranger_subject_subtype_id = None
@@ -971,8 +963,6 @@ class TestActionPullVesselTrackingDestinationValidation:
     ):
         """subject_subtype_id is included in the ER payload when configured."""
         mock_config = MagicMock()
-        mock_config.api_url = "https://test.example.com/api"
-        mock_config.api_key.get_secret_value.return_value = "test-key"
         mock_config.minimal_confidence = 0.1
         mock_config.earthranger_subject_group_name = None
         mock_config.earthranger_subject_subtype_id = "vessel"

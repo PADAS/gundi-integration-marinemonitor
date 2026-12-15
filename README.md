@@ -18,13 +18,21 @@ Every 5 minutes the connector:
 
 ## Configuration
 
-When setting up an integration in the Gundi portal, the following fields are required:
+When setting up an integration in the Gundi portal, fill in two sections.
+
+**Authentication** (the portal's "Test credentials" button checks these by fetching the current tracks once):
 
 | Field | Required | Description |
 |---|---|---|
-| `api_url` | Yes | Full Marine Monitor API URL including account ID. Example: `https://m2mobile.protectedseas.net/api/map/42/earthranger` |
-| `api_key` | Yes | API key for the Marine Monitor API (sent as Authorization header) |
+| `api_url` | Yes | Full Marine Monitor API URL including the radar ID. Example: `https://m2mobile.protectedseas.net/api/map/42/earthranger/trackmarkers` |
+| `api_key` | Yes | API key for the Marine Monitor API (sent as Authorization header). A key only works for its own radars |
+
+**Pull Vessel Tracking:**
+
+| Field | Required | Description |
+|---|---|---|
 | `earthranger_subject_group_name` | No | Name of the EarthRanger subject group to assign vessel subjects to. The group will be created automatically if it does not exist. If omitted, subjects are added to ER's default group |
+| `earthranger_subject_subtype_id` | No (default `boat`) | EarthRanger subject subtype for vessel subjects |
 | `minimal_confidence` | No (default `0.1`) | Confidence threshold (0.0–1.0). Tracks below this value are ignored |
 
 **EarthRanger credentials are not configured here.** The connector reads the ER URL and token automatically from the destination integration record in Gundi.
